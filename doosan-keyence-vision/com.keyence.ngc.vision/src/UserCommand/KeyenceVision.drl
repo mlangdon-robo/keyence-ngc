@@ -1,0 +1,1307 @@
+# Keyence NGC vision library for Doosan Task Editor.
+# 2D trigger and move: NGC_keyence_2D_vision_sample_program.drl
+# CRBT calibration protocol: NGC_keyence_vision_setup.drl
+#
+# Copyright (c) 2015 KEYENCE CORPORATION. All rights reserved.
+# This program sets up the robot vision system for a Keyence vision sensor.
+# Do not use it for any other purpose. Follow the robot User's Manual.
+#
+# Module commands call keyence_connect, keyence_trigger, keyence_move,
+# keyence_close, keyence_pick, and keyence_calibration.
+# Global_ip, Global_port, Global_speed, Global_accel, Global_speed_joint,
+# and Global_accel_joint are written by the module when the task is saved.
+global tcp0
+global tcp1
+global tcp2
+global tcp3
+global tcp4
+global tcp5
+global tcp6
+global tcp7
+global tcp8
+global tcp9
+global ntcp
+global ntc
+global u_tc
+tcp0 = "t0"
+tcp1 = "t1"
+tcp2 = "t2"
+tcp3 = "t3"
+tcp4 = "t4"
+tcp5 = "t5"
+tcp6 = "t6"
+tcp7 = "t7"
+tcp8 = "t8"
+tcp9 = "t9"
+ntcp = 0
+ntc = 0
+u_tc = DR_BASE
+def CUR_SetUpCamera(IP_Address, Port):
+    # Pass parameters to global variables.
+    #global Camera
+    #Camera = CAM
+
+    global IP
+    IP = IP_Address
+
+    global TelPort
+    TelPort = Port
+
+    global Version
+    Version = 3020000
+
+    global DiscID
+    DiscID = 120
+
+    global SpeedJoint
+    global SpeedRPY
+    SpeedJoint = Global_speed_joint # degree/s
+    SpeedRPY = Global_speed # mm/s
+
+    global AccelJoint
+    global AccelRPY
+    AccelJoint = Global_accel_joint # degree/s^2
+    AccelRPY = Global_accel # mm/s^2
+    #tp_log("Camera = {0}\nIP = {1}\nTelPort = {2}\nVersion = {3}\nDiscID = {4}\nSpeedJoint = {5}\nSpeedRPY = {6}\nAccelJoint = {7}\nAccelRPY = {8}".format(Camera, IP, TelPort, Version, DiscID, SpeedJoint, SpeedRPY, AccelJoint, AccelRPY))
+
+    global Speed
+    global Accel
+    Speed = 10
+    Accel = 100
+
+    global MaxRealSpeed
+    MaxRealSpeed = 0.3
+
+    global MaxRealAccel
+    MaxRealAccel = 0.3
+
+
+def CUR_InitComm():
+    # Open the connection.
+    connected = False
+    while (not  connected):
+        connected = client_socket_open(IP, TelPort)
+        #tp_log("connected = {}".format(connected))
+    return connected
+
+
+
+def CUR_ProcCommand(CAM):
+    # Process a command.
+    global Camera
+    Camera = CAM
+    global nComID
+    nComID = 0
+    global nOprtID
+    nOprtID = 0
+    global nReqID
+    nReqID = 0
+    nResRslt = 0
+    global Com
+    res, scom = client_socket_read(Camera) # [0]:CRBT,~
+    scom = scom.decode()
+
+    scom = scom.split("\r")
+    len_com = len(scom)
+    #tp_log("CUR_ProcCommand\n{0}".format(scom))
+    #tp_log("len_com = {0}".format(len_com))
+
+    for i in range(0,(len_com-1)):
+        Com = scom[i].split(",")
+        tp_log("Com = {}".format(Com))
+        #Com = Com.replace("\n","")
+        #Com = Com.replace("\r","")
+
+        P0 = 0
+        P1 = 0
+        P2 = 0
+        P3 = 0
+        P4 = 0
+        P5 = 0
+        P6 = 0
+        P7 = 0
+        P8 = 0
+        argNum = len(Com)
+        # Com 데이터값 확인 필요
+        if argNum >= 1:
+            nComID = Com[0]
+        if argNum >= 2:
+            nOprtID = int(Com[1])
+        if argNum >= 3:
+            nReqID = int(Com[2])
+        if argNum >= 4:
+            P0 = float(Com[3])
+        if argNum >= 5:
+            P1 = float(Com[4])
+        if argNum >= 6:
+            P2 = float(Com[5])
+        if argNum >= 7:
+            P3 = float(Com[6])
+        if argNum >= 8:
+            P4 = float(Com[7])
+        if argNum >= 9:
+            P5 = float(Com[8])
+        if argNum >= 10:
+            P6 = float(Com[9])
+        if argNum >= 11:
+            P7 = float(Com[10])
+        if argNum >= 12:
+            P8 = float(Com[11])
+
+
+        if argNum == 0:
+            # Read failed or timeout
+            return 0
+
+        if nOprtID == 1:
+            # Echo reply
+            Sum = P2
+            #tp_log("ProcEcho : {0}".format(nOprtID))
+            nResRslt = ProcEcho(nOprtID, nReqID, Sum, P0, P1)
+
+        elif nOprtID == 2:
+            # Get Parameters
+            Sum = P0
+            #tp_log("ProcGetParam : {0}".format(nOprtID))
+            nResRslt = ProcGetParam(nOprtID, nReqID, Sum)
+
+        elif nOprtID == 3:
+            # Set Parameters
+            Sum = P5
+            #tp_log("ProcSetParam : {0}".format(nOprtID))
+            nResRslt = ProcSetParam(nOprtID, nReqID, Sum, P0, P1, P2, P3, P4)
+
+        elif nOprtID == 4:
+            # Get current position
+            Sum = P0
+            #tp_log("ProcGetPos : {0}".format(nOprtID))
+            nResRslt = ProcGetPos(nOprtID, nReqID, Sum)
+
+        elif nOprtID == 5:
+            # Move relatively
+            Sum = P8
+            #tp_log("ProcMoveRel : {0}".format(nOprtID))
+            nResRslt = ProcMoveRel(nOprtID, nReqID, Sum, P0, P1, P2, P3, P4, P5, P6, P7)
+
+        elif nOprtID == 6:
+            # Move absolutely
+            Sum = P6
+            #tp_log("ProcMoveAbs : {0}".format(nOprtID))
+            nResRslt = ProcMoveAbs(nOprtID, nReqID, Sum, P0, P1, P2, P3, P4, P5)
+
+        elif nOprtID == 7:
+            # Get version
+            Sum = P0
+            #tp_log("ProcGetVer : {0}".format(nOprtID))
+            nResRslt = ProcGetVer(nOprtID, nReqID, Sum)
+
+        elif nOprtID == 8:
+            # Get tool coordinate
+            Sum = P1
+            #tp_log("ProcGetTool : {0}".format(nOprtID))
+            nResRslt = ProcGetTool(nOprtID, nReqID, Sum, P0)
+
+        elif nOprtID == 9:
+            # Get current position (high-precision)
+            Sum = P0
+            #tp_log("ProcGetPosHp : {0}".format(nOprtID))
+            nResRslt = ProcGetPosHp(nOprtID, nReqID, Sum)
+
+        elif nOprtID == 10:
+            # Move relatively (high-precision)
+            Sum = P8
+            #tp_log("ProcMoveRelHp : {0}".format(nOprtID))
+            nResRslt = ProcMoveRelHp(nOprtID, nReqID, Sum, P0, P1, P2, P3, P4, P5, P6, P7)
+            tp_log("MoveRel\nx = {0}\ny = {1}\nz = {2}\nrx = {3}\nry = {4}\nrz = {5}".format(P0/1000, P1/1000, P2/1000, P3/1000, P4/1000, P5/1000))
+
+        elif nOprtID == 11:
+            # Move absolutely (high-precision)
+            Sum = P6
+            #tp_log("ProcMoveAbsHp : {0}".format(nOprtID))
+            nResRslt = ProcMoveAbsHp(nOprtID, nReqID, Sum, P0, P1, P2, P3, P4, P5)
+            tp_log("MoveAbs\nx = {0}\ny = {1}\nz = {2}\nrx = {3}\nry = {4}\nrz = {5}".format(P0/1000, P1/1000, P2/1000, P3/1000, P4/1000, P5/1000))
+
+        elif nOprtID == 12:
+            # Get current joint position
+            Sum = P0
+            #tp_log("ProcGetJPos : {0}".format(nOprtID))
+            nResRslt = ProcGetJPos(nOprtID, nReqID, Sum)
+
+        elif nOprtID == 13:
+            # Get user coordinate
+            Sum = P0
+            nResRslt = ProcGetUser(nOprtID, nReqID, Sum)
+
+        elif nOprtID == 14:
+            # Move relatively (joint)
+            Sum = P6
+            nResRslt = ProcMoveJRel(nOprtID, nReqID, Sum, P0, P1, P2, P3, P4, P5)
+
+        elif nOprtID == 15:
+            # Move absolutely (joint)
+            Sum = P6
+            nResRslt = ProcMoveJAbs(nOprtID, nReqID, Sum, P0, P1, P2, P3, P4, P5)
+
+        else:
+            nResRslt = 1
+
+        if nResRslt != 0:
+            OutputError(nOprtID, nReqID, nResRslt)
+
+        #return nResRslt
+        wait(0.3)
+
+
+def CUR_CloseComm(CAM):
+    # Close the connection.
+    global Camera
+    Camera = CAM
+    #tp_log("Camera = {}".format(Camera))
+    client_socket_close(Camera)
+
+
+# Echo reply
+def ProcEcho(nOprtID, nReqID, Sum, P0, P1):
+    global Camera
+    # Result
+    nParamSum = nOprtID + nReqID + P0 + P1
+    nResRslt = 0
+    if Sum != nParamSum:
+        nResRslt = 1
+        return nResRslt
+    # Process
+    O0 = P0
+    O1 = P1
+    # Conversion
+    nResSum = O0 + O1
+    nResSum = nResSum + nOprtID + nReqID + nResRslt
+
+    res = client_socket_write(Camera, "CRBT,".encode())
+    res = client_socket_write(Camera, str(nOprtID).encode())
+    res = client_socket_write(Camera, ",".encode())
+    res = client_socket_write(Camera, str(nReqID).encode())
+    res = client_socket_write(Camera, ",".encode())
+    res = client_socket_write(Camera, str(nResRslt).encode())
+    res = client_socket_write(Camera, ",".encode())
+    res = client_socket_write(Camera, str(O0).encode())
+    res = client_socket_write(Camera, ",".encode())
+    res = client_socket_write(Camera, str(O1).encode())
+    res = client_socket_write(Camera, ",".encode())
+    res = client_socket_write(Camera, str(nResSum).encode())
+    res = client_socket_write(Camera, "\r\n".encode())
+
+    return nResRslt
+
+
+# Get parameters
+def ProcGetParam(nOprtID, nReqID, Sum): # 2 69 71
+    global Camera
+    global Speed
+    global Accel
+    global ntc
+    global ntcp
+    # Result
+    nParamSum = nOprtID + nReqID
+    nResRslt = 0
+    if Sum != nParamSum:
+        nResRslt = 1
+        return nResRslt
+    # Process
+    O0 = 0
+    O1 = ntc
+    O2 = ntcp
+    O3 = Speed # movel speed ?
+    O4 = Accel # movel accel ?
+    # Conversion
+    nResSum = O0 + O1 + O2 + O3 + O4
+    nResSum = nResSum + nOprtID + nReqID + nResRslt
+
+    res = client_socket_write(Camera, "CRBT,".encode())
+    res = client_socket_write(Camera, str(nOprtID).encode())
+    res = client_socket_write(Camera, ",".encode())
+    res = client_socket_write(Camera, str(nReqID).encode())
+    res = client_socket_write(Camera, ",".encode())
+    res = client_socket_write(Camera, str(nResRslt).encode())
+    res = client_socket_write(Camera, ",".encode())
+    res = client_socket_write(Camera, str(O0).encode())
+    res = client_socket_write(Camera, ",".encode())
+    res = client_socket_write(Camera, str(O1).encode())
+    res = client_socket_write(Camera, ",".encode())
+    res = client_socket_write(Camera, str(O2).encode())
+    res = client_socket_write(Camera, ",".encode())
+    res = client_socket_write(Camera, str(O3).encode())
+    res = client_socket_write(Camera, ",".encode())
+    res = client_socket_write(Camera, str(O4).encode())
+    res = client_socket_write(Camera, ",".encode())
+    res = client_socket_write(Camera, str(nResSum).encode())
+    res = client_socket_write(Camera, "\r\n".encode())
+
+    #tp_log("send: CRBT,{0},{1},{2},{3},{4},{5},{6},{7},{8}\r\n".format(nOprtID,nReqID,nResRslt,O0,O1,O2,O3,O4,nResSum))
+
+    # CRBT, nOprtID, nReqID, nResRslt,   O0,    , O1,    O2,    O3,     O4,     nResSum
+    # CRBT, nOprtID, nReqID, nResResult, nFormat, nWork, nTool, nSpeed, nAccel, nSum
+    return nResRslt
+
+
+# Set parameters
+def ProcSetParam(nOprtID, nReqID, Sum, P0, P1, P2, P3, P4):
+    global Camera
+    global Speed
+    global Accel
+    global tcp0
+    global tcp1
+    global tcp2
+    global tcp3
+    global tcp4
+    global tcp5
+    global tcp6
+    global tcp7
+    global tcp8
+    global tcp9
+    global ntcp
+    global ntc
+    global u_tc
+    global tt0
+    # Result
+    nParamSum = nOprtID + nReqID + P0 + P1 + P2 + P3 + P4
+    nResRslt = 0
+    if Sum != nParamSum:
+        nResRslt = 1
+        return nResRslt
+    # Process
+
+    if P1 == 0: # base
+        u_tc = DR_BASE
+        ntc = 0
+    elif P1 == 1: # user tc1
+        u_tc = 101
+        ntc = 1
+    elif P1 == 2: # user tc1
+        u_tc = 102
+        ntc = 2
+    elif P1 == 3: # user tc1
+        u_tc = 103
+        ntc = 3
+    elif P1 == 4: # user tc1
+        u_tc = 104
+        ntc = 4
+    elif P1 == 5: # user tc1
+        u_tc = 105
+        ntc = 5
+    elif P1 == 6: # user tc1
+        u_tc = 106
+        ntc = 6
+    elif P1 == 7: # user tc1
+        u_tc = 107
+        ntc = 7
+    elif P1 == 8: # user tc1
+        u_tc = 108
+        ntc = 8
+    elif P1 == 9: # user tc1
+        u_tc = 109
+        ntc = 9
+
+    if P2 == 0:
+        set_tcp(tcp0)
+        ntcp = 0 # tool
+    elif P2 == 1:
+        set_tcp(tcp1)
+        ntcp = 1
+    elif P2 == 2:
+        set_tcp(tcp2)
+        ntcp = 2
+    elif P2 == 3:
+        set_tcp(tcp3)
+        ntcp = 3
+    elif P2 == 4:
+        set_tcp(tcp4)
+        ntcp = 4
+    elif P2 == 5:
+        set_tcp(tcp5)
+        ntcp = 5
+    elif P2 == 6:
+        set_tcp(tcp6)
+        ntcp = 6
+    elif P2 == 7:
+        set_tcp(tcp7)
+        ntcp = 7
+    elif P2 == 8:
+        set_tcp(tcp8)
+        ntcp = 8
+    elif P2 == 9:
+        set_tcp(tcp9)
+        ntcp = 9
+
+    if (P1>9 or P1<0) or ((P2==0 and tcp0=="") or (P2==1 and tcp1=="") or (P2==2 and tcp2=="") or (P2==3 and tcp3=="") or (P2==4 and tcp4=="") or (P2==5 and tcp5=="") or (P2==6 and tcp6=="") or (P2==7 and tcp7=="") or (P2==8 and tcp8=="") or (P2==9 and tcp9=="")): # tcp = 공구좌표계, 0=[0,0,0], 1=[0,0,10], 2=[0,0,100]
+        nResRslt = 2
+    else:
+        nResRslt = 0
+    Speed = P3
+    Accel = P4
+    change_operation_speed(int(Speed))
+
+    O0 = 0
+    O1 = ntc
+    O2 = ntcp
+    O3 = Speed
+    O4 = Accel
+
+    # Conversion
+    nResSum = O0 + O1 + O2 + O3 + O4
+    nResSum = nResSum + nOprtID + nReqID + nResRslt
+
+    res = client_socket_write(Camera, "CRBT,".encode())
+    res = client_socket_write(Camera, str(floor(nOprtID)).encode())
+    res = client_socket_write(Camera, ",".encode())
+    res = client_socket_write(Camera, str(floor(nReqID)).encode())
+    res = client_socket_write(Camera, ",".encode())
+    res = client_socket_write(Camera, str(nResRslt).encode())
+    res = client_socket_write(Camera, ",".encode())
+    res = client_socket_write(Camera, str(floor(O0)).encode())
+    res = client_socket_write(Camera, ",".encode())
+    res = client_socket_write(Camera, str(floor(O1)).encode())
+    res = client_socket_write(Camera, ",".encode())
+    res = client_socket_write(Camera, str(floor(O2)).encode())
+    res = client_socket_write(Camera, ",".encode())
+    res = client_socket_write(Camera, str(floor(O3)).encode())
+    res = client_socket_write(Camera, ",".encode())
+    res = client_socket_write(Camera, str(floor(O4)).encode())
+    res = client_socket_write(Camera, ",".encode())
+    res = client_socket_write(Camera, str(floor(nResSum)).encode())
+    res = client_socket_write(Camera, "\r\n".encode())
+
+
+    return nResRslt
+
+
+# Get current position
+def ProcGetPos(nOprtID, nReqID, Sum):
+    global Camera
+    # Result
+    nParamSum = nOprtID + nReqID
+    nResRslt = 0
+    if Sum != nParamSum:
+        nResRslt = 1
+        return nResRslt
+    # Process
+    CurrentPos = get_actual_tcp_pose_RPY()
+    O0 = floor(CurrentPos[0] * 1000)
+    O1 = floor(CurrentPos[1] * 1000)
+    O2 = floor(CurrentPos[2] * 1000)
+    O3 = floor(CurrentPos[3] * 1000) # Rx
+    O4 = floor(CurrentPos[4] * 1000) # Ry
+    O5 = floor(CurrentPos[5] * 1000) # Rz
+    # Conversion
+    nResSum = O0 + O1 + O2 + O3 + O4 + O5
+    nResSum = nResSum + nOprtID + nReqID + nResRslt
+
+    res = client_socket_write(Camera, "CRBT,".encode())
+    res = client_socket_write(Camera, str(nOprtID).encode())
+    res = client_socket_write(Camera, ",".encode())
+    res = client_socket_write(Camera, str(nReqID).encode())
+    res = client_socket_write(Camera, ",".encode())
+    res = client_socket_write(Camera, str(nResRslt).encode())
+    res = client_socket_write(Camera, ",".encode())
+    res = client_socket_write(Camera, str(O0).encode())
+    res = client_socket_write(Camera, ",".encode())
+    res = client_socket_write(Camera, str(O1).encode())
+    res = client_socket_write(Camera, ",".encode())
+    res = client_socket_write(Camera, str(O2).encode())
+    res = client_socket_write(Camera, ",".encode())
+    res = client_socket_write(Camera, str(O3).encode())
+    res = client_socket_write(Camera, ",".encode())
+    res = client_socket_write(Camera, str(O4).encode())
+    res = client_socket_write(Camera, ",".encode())
+    res = client_socket_write(Camera, str(O5).encode())
+    res = client_socket_write(Camera, ",".encode())
+    res = client_socket_write(Camera, str(nResSum).encode())
+    res = client_socket_write(Camera, "\r\n".encode())
+
+    return nResRslt
+
+
+# Move relatively
+def ProcMoveRel(nOprtID, nReqID, Sum, P0, P1, P2, P3, P4, P5, P6, P7):
+    global Camera
+    global u_tc
+    # Result
+    nParamSum = nOprtID + nReqID + P0 + P1 + P2 + P3 + P4 + P5 + P6 + P7
+    nResRslt = 0
+    if Sum != nParamSum:
+        nResRslt = 1
+        return nResRslt
+    # Process
+
+    CurrentPos = get_current_posx(ref=u_tc)[0] # X, Y, Z, Rz, Ry, Rz
+    A0 = P0 / 1000
+    A1 = P1 / 1000
+    A2 = P2 / 1000
+    A3 = P3 / 1000
+    A4 = P4 / 1000
+    A5 = P5 / 1000
+    rpy = [A5, A4, A3]
+    eul = rpy2eul(rpy) # 리턴 CBA -> 적용 ABC
+    Vec = [A0, A1, A2, eul[0],eul[1],eul[2]] # X, Y, Z, alpha, beta, gamma
+    Pos = pose_add_RPY(CurrentPos, Vec) # X, Y, Z, Rz, Ry, Rz
+    MoveRPY(Pos)
+
+    CurrentPos = get_actual_tcp_pose_RPY()
+    O0 = floor(CurrentPos[0] * 1000)
+    O1 = floor(CurrentPos[1] * 1000)
+    O2 = floor(CurrentPos[2] * 1000)
+    O3 = floor(CurrentPos[3] * 1000) # Rx
+    O4 = floor(CurrentPos[4] * 1000) # Ry
+    O5 = floor(CurrentPos[5] * 1000) # Rz
+    # Conversion
+    nResSum = O0 + O1 + O2 + O3 + O4 + O5
+    nResSum = nResSum + nOprtID + nReqID + nResRslt
+
+    res = client_socket_write(Camera, "CRBT,".encode())
+    res = client_socket_write(Camera, str(nOprtID).encode())
+    res = client_socket_write(Camera, ",".encode())
+    res = client_socket_write(Camera, str(nReqID).encode())
+    res = client_socket_write(Camera, ",".encode())
+    res = client_socket_write(Camera, str(nResRslt).encode())
+    res = client_socket_write(Camera, ",".encode())
+    res = client_socket_write(Camera, str(O0).encode())
+    res = client_socket_write(Camera, ",".encode())
+    res = client_socket_write(Camera, str(O1).encode())
+    res = client_socket_write(Camera, ",".encode())
+    res = client_socket_write(Camera, str(O2).encode())
+    res = client_socket_write(Camera, ",".encode())
+    res = client_socket_write(Camera, str(O3).encode())
+    res = client_socket_write(Camera, ",".encode())
+    res = client_socket_write(Camera, str(O4).encode())
+    res = client_socket_write(Camera, ",".encode())
+    res = client_socket_write(Camera, str(O5).encode())
+    res = client_socket_write(Camera, ",".encode())
+    res = client_socket_write(Camera, str(nResSum).encode())
+    res = client_socket_write(Camera, "\r\n".encode())
+
+    return nResRslt
+
+
+# Move absolutely
+def ProcMoveAbs(nOprtID, nReqID, Sum, P0, P1, P2, P3, P4, P5):
+    global Camera
+    # Result
+    nParamSum = nOprtID + nReqID + P0 + P1 + P2 + P3 + P4 + P5
+    nResRslt = 0
+    if Sum != nParamSum:
+        nResRslt = 1
+        return nResRslt
+    # Process
+    A0 = P0 / 1000
+    A1 = P1 / 1000
+    A2 = P2 / 1000
+    A3 = P3 / 1000 # Rx
+    A4 = P4 / 1000 # Ry
+    A5 = P5 / 1000 # Rz
+    rpy = [A5, A4, A3]
+    eul = rpy2eul(rpy) # 리턴 CBA -> 적용 ABC
+    A3 = eul[0] # Rz
+    A4 = eul[1] # Ry
+    A5 = eul[2] # Rz
+
+    Pos = [A0, A1, A2, A3, A4, A5]
+    MoveRPY(Pos)
+
+    CurrentPos = get_actual_tcp_pose_RPY() # X, Y, Z, Rx, Ry, Rz
+    O0 = floor(CurrentPos[0] * 1000)
+    O1 = floor(CurrentPos[1] * 1000)
+    O2 = floor(CurrentPos[2] * 1000)
+    O3 = floor(CurrentPos[3] * 1000)
+    O4 = floor(CurrentPos[4] * 1000)
+    O5 = floor(CurrentPos[5] * 1000)
+    # Conversion
+    nResSum = O0 + O1 + O2 + O3 + O4 + O5
+    nResSum = nResSum + nOprtID + nReqID + nResRslt
+
+    res = client_socket_write(Camera, "CRBT,".encode())
+    res = client_socket_write(Camera, str(nOprtID).encode())
+    res = client_socket_write(Camera, ",".encode())
+    res = client_socket_write(Camera, str(nReqID).encode())
+    res = client_socket_write(Camera, ",".encode())
+    res = client_socket_write(Camera, str(nResRslt).encode())
+    res = client_socket_write(Camera, ",".encode())
+    res = client_socket_write(Camera, str(O0).encode())
+    res = client_socket_write(Camera, ",".encode())
+    res = client_socket_write(Camera, str(O1).encode())
+    res = client_socket_write(Camera, ",".encode())
+    res = client_socket_write(Camera, str(O2).encode())
+    res = client_socket_write(Camera, ",".encode())
+    res = client_socket_write(Camera, str(O3).encode())
+    res = client_socket_write(Camera, ",".encode())
+    res = client_socket_write(Camera, str(O4).encode())
+    res = client_socket_write(Camera, ",".encode())
+    res = client_socket_write(Camera, str(O5).encode())
+    res = client_socket_write(Camera, ",".encode())
+    res = client_socket_write(Camera, str(nResSum).encode())
+    res = client_socket_write(Camera, "\r\n".encode())
+
+    return nResRslt
+
+
+# Get version
+def ProcGetVer(nOprtID, nReqID, Sum):
+    global Camera
+    global Version
+    global DiscID
+    # Result
+    nParamSum = nOprtID + nReqID
+    nResRslt = 0
+    if Sum != nParamSum:
+        nResRslt = 1
+        return nResRslt
+    # Process
+    O0 = Version
+    O1 = DiscID
+    # Conversion
+    nResSum = O0 + O1
+    nResSum = nResSum + nOprtID + nReqID + nResRslt
+
+    res = client_socket_write(Camera, "CRBT,".encode())
+    res = client_socket_write(Camera, str(nOprtID).encode())
+    res = client_socket_write(Camera, ",".encode())
+    res = client_socket_write(Camera, str(nReqID).encode())
+    res = client_socket_write(Camera, ",".encode())
+    res = client_socket_write(Camera, str(nResRslt).encode())
+    res = client_socket_write(Camera, ",".encode())
+    res = client_socket_write(Camera, str(O0).encode())
+    res = client_socket_write(Camera, ",".encode())
+    res = client_socket_write(Camera, str(O1).encode())
+    res = client_socket_write(Camera, ",".encode())
+    res = client_socket_write(Camera, str(nResSum).encode())
+    res = client_socket_write(Camera, "\r\n".encode())
+    #tp_log("send: CRBT,{0},{1},{2},{3},{4},{5}\r\n".format(nOprtID,nReqID,nResRslt,O0,O1,nResSum))
+
+    return nResRslt
+
+
+# Get tool coordinate
+def ProcGetTool(nOprtID, nReqID, Sum, P0):
+    global Camera
+    # Result
+    nParamSum = nOprtID + nReqID + P0
+    nResRslt = 0
+    if Sum != nParamSum:
+        nResRslt = 1
+        return nResRslt
+    # Process
+    """
+    CurrentPos = get_tcp_offset_RPY()
+    O0 = floor(CurrentPos[0] * 1000)
+    O1 = floor(CurrentPos[1] * 1000)
+    O2 = floor(CurrentPos[2] * 1000)
+    O3 = floor(CurrentPos[3] * 1000) # Rz
+    O4 = floor(CurrentPos[4] * 1000) # Ry
+    O5 = floor(CurrentPos[5] * 1000) # Rz
+    """
+    O0 = floor((modbus_unsigned_to_signed(get_modbus_input("tx"))) * 100)
+    O1 = floor((modbus_unsigned_to_signed(get_modbus_input("ty"))) * 100)
+    O2 = floor((modbus_unsigned_to_signed(get_modbus_input("tz"))) * 100)
+    O3 = floor((modbus_unsigned_to_signed(get_modbus_input("ta"))) * 100)
+    O4 = floor((modbus_unsigned_to_signed(get_modbus_input("tb"))) * 100)
+    O5 = floor((modbus_unsigned_to_signed(get_modbus_input("tc"))) * 100)
+
+    # Conversion
+    nResSum = O0 + O1 + O2 + O3 + O4 + O5
+    nResSum = nResSum + nOprtID + nReqID + nResRslt
+
+    res = client_socket_write(Camera, "CRBT,".encode())
+    res = client_socket_write(Camera, str(nOprtID).encode())
+    res = client_socket_write(Camera, ",".encode())
+    res = client_socket_write(Camera, str(nReqID).encode())
+    res = client_socket_write(Camera, ",".encode())
+    res = client_socket_write(Camera, str(nResRslt).encode())
+    res = client_socket_write(Camera, ",".encode())
+    res = client_socket_write(Camera, str(O0).encode())
+    res = client_socket_write(Camera, ",".encode())
+    res = client_socket_write(Camera, str(O1).encode())
+    res = client_socket_write(Camera, ",".encode())
+    res = client_socket_write(Camera, str(O2).encode())
+    res = client_socket_write(Camera, ",".encode())
+    res = client_socket_write(Camera, str(O3).encode())
+    res = client_socket_write(Camera, ",".encode())
+    res = client_socket_write(Camera, str(O4).encode())
+    res = client_socket_write(Camera, ",".encode())
+    res = client_socket_write(Camera, str(O5).encode())
+    res = client_socket_write(Camera, ",".encode())
+    res = client_socket_write(Camera, str(nResSum).encode())
+    res = client_socket_write(Camera, "\r\n".encode())
+
+    return nResRslt
+
+
+# Get user coordinate (not supported)
+def ProcGetUser(nOprtID, nReqID, Sum):
+    global Camera
+    # Result
+    nParamSum = nOprtID + nReqID
+    nResRslt = 0
+    if Sum != nParamSum:
+        nResRslt = 1
+        return nResRslt
+    # Process
+    nResRslt = 2
+    O0 = 0
+    O1 = 0
+    O2 = 0
+    O3 = 0
+    O4 = 0
+    O5 = 0
+    # Conversion
+    nResSum = O0 + O1 + O2 + O3 + O4 + O5
+    nResSum = nResSum + nOprtID + nReqID + nResRslt
+
+    res = client_socket_write(Camera, "CRBT,".encode())
+    res = client_socket_write(Camera, str(nOprtID).encode())
+    res = client_socket_write(Camera, ",".encode())
+    res = client_socket_write(Camera, str(nReqID).encode())
+    res = client_socket_write(Camera, ",".encode())
+    res = client_socket_write(Camera, str(nResRslt).encode())
+    res = client_socket_write(Camera, ",".encode())
+    res = client_socket_write(Camera, str(O0).encode())
+    res = client_socket_write(Camera, ",".encode())
+    res = client_socket_write(Camera, str(O1).encode())
+    res = client_socket_write(Camera, ",".encode())
+    res = client_socket_write(Camera, str(O2).encode())
+    res = client_socket_write(Camera, ",".encode())
+    res = client_socket_write(Camera, str(O3).encode())
+    res = client_socket_write(Camera, ",".encode())
+    res = client_socket_write(Camera, str(O4).encode())
+    res = client_socket_write(Camera, ",".encode())
+    res = client_socket_write(Camera, str(O5).encode())
+    res = client_socket_write(Camera, ",".encode())
+    res = client_socket_write(Camera, str(nResSum).encode())
+    res = client_socket_write(Camera, "\r\n".encode())
+
+    return nResRslt
+
+
+# Get current position (high-precision)
+def ProcGetPosHp(nOprtID, nReqID, Sum):
+    global Camera
+    # Result
+    nParamSum = nOprtID + nReqID
+    nResRslt = 0
+    if Sum != nParamSum:
+        nResRslt = 1
+        return nResRslt
+    # Process
+    CurrentPos = get_actual_tcp_pose_RPY()
+    O0 = floor(CurrentPos[0] * 1000)
+    O1 = floor(CurrentPos[1] * 1000)
+    O2 = floor(CurrentPos[2] * 1000)
+    O3 = floor(CurrentPos[3] * 1000) # Rx
+    O4 = floor(CurrentPos[4] * 1000) # Ry
+    O5 = floor(CurrentPos[5] * 1000) # Rz
+    tp_log("GetPosHp\nx = {0}\ny = {1}\nz = {2}\nrx = {3}\nry = {4}\nrz = {5}".format(O0/1000, O1/1000, O2/1000, O3/1000, O4/1000, O5/1000))
+
+    # Conversion
+    nResSum = O0 + O1 + O2 + O3 + O4 + O5
+    nResSum = nResSum + nOprtID + nReqID + nResRslt
+
+    res = client_socket_write(Camera, "CRBT,".encode())
+    res = client_socket_write(Camera, str(nOprtID).encode())
+    res = client_socket_write(Camera, ",".encode())
+    res = client_socket_write(Camera, str(nReqID).encode())
+    res = client_socket_write(Camera, ",".encode())
+    res = client_socket_write(Camera, str(nResRslt).encode())
+    res = client_socket_write(Camera, ",".encode())
+    res = client_socket_write(Camera, str(O0).encode())
+    res = client_socket_write(Camera, ",".encode())
+    res = client_socket_write(Camera, str(O1).encode())
+    res = client_socket_write(Camera, ",".encode())
+    res = client_socket_write(Camera, str(O2).encode())
+    res = client_socket_write(Camera, ",".encode())
+    res = client_socket_write(Camera, str(O3).encode())
+    res = client_socket_write(Camera, ",".encode())
+    res = client_socket_write(Camera, str(O4).encode())
+    res = client_socket_write(Camera, ",".encode())
+    res = client_socket_write(Camera, str(O5).encode())
+    res = client_socket_write(Camera, ",".encode())
+    res = client_socket_write(Camera, str(nResSum).encode())
+    res = client_socket_write(Camera, "\r\n".encode())
+    #tp_log("send: CRBT,{0},{1},{2},{3},{4},{5},{6},{7},{8},{9}\r\n".format(nOprtID,nReqID,nResRslt,O0,O1,O2,O3,O4,O5,nResSum))
+    return nResRslt
+
+
+
+
+# Get current joint position
+def ProcGetJPos(nOprtID, nReqID, Sum):
+    global Camera
+    # Result
+    nParamSum = nOprtID + nReqID
+    nResRslt = 0
+    if Sum != nParamSum:
+        nResRslt = 1
+        return nResRslt
+    # Process
+    CurrentPos = get_current_posj()
+    O0 = floor(CurrentPos[0] * 1000.0 + 0.5)
+    O1 = floor(CurrentPos[1] * 1000.0 + 0.5)
+    O2 = floor(CurrentPos[2] * 1000.0 + 0.5)
+    O3 = floor(CurrentPos[3] * 1000.0 + 0.5)
+    O4 = floor(CurrentPos[4] * 1000.0 + 0.5)
+    O5 = floor(CurrentPos[5] * 1000.0 + 0.5)
+    # Conversion
+    nResSum = O0 + O1 + O2 + O3 + O4 + O5
+    nResSum = nResSum + nOprtID + nReqID + nResRslt
+
+    res = client_socket_write(Camera, "CRBT,".encode())
+    res = client_socket_write(Camera, str(nOprtID).encode())
+    res = client_socket_write(Camera, ",".encode())
+    res = client_socket_write(Camera, str(nReqID).encode())
+    res = client_socket_write(Camera, ",".encode())
+    res = client_socket_write(Camera, str(nResRslt).encode())
+    res = client_socket_write(Camera, ",".encode())
+    res = client_socket_write(Camera, str(O0).encode())
+    res = client_socket_write(Camera, ",".encode())
+    res = client_socket_write(Camera, str(O1).encode())
+    res = client_socket_write(Camera, ",".encode())
+    res = client_socket_write(Camera, str(O2).encode())
+    res = client_socket_write(Camera, ",".encode())
+    res = client_socket_write(Camera, str(O3).encode())
+    res = client_socket_write(Camera, ",".encode())
+    res = client_socket_write(Camera, str(O4).encode())
+    res = client_socket_write(Camera, ",".encode())
+    res = client_socket_write(Camera, str(O5).encode())
+    res = client_socket_write(Camera, ",".encode())
+    res = client_socket_write(Camera, str(nResSum).encode())
+    res = client_socket_write(Camera, "\r\n".encode())
+
+    return nResRslt
+
+# 위치추출 -> rxryrz 변환 -> 합산 -> zyz변환 -> 이동
+# 위치추출 -> 비전을 zyz로변환 -> 합산 -> 이동
+# Move relatively (high-precision)
+def ProcMoveRelHp(nOprtID, nReqID, Sum, P0, P1, P2, P3, P4, P5, P6, P7):
+    global Camera
+    global u_tc
+    # Result
+    nParamSum = nOprtID + nReqID + P0 + P1 + P2 + P3 + P4 + P5 + P6 + P7
+    nResRslt = 0
+    if Sum != nParamSum:
+        nResRslt = 1
+        return nResRslt
+    # Process
+    CurrentPos = get_current_posx(ref=u_tc)[0] # X, Y, Z, Rz, Ry, Rz
+    A0 = P0 / 1000
+    A1 = P1 / 1000
+    A2 = P2 / 1000
+    A3 = P3 / 1000
+    A4 = P4 / 1000
+    A5 = P5 / 1000
+    rpy = [A5, A4, A3]
+    eul = rpy2eul(rpy) # 리턴 rz ry rz
+    Vec = [A0, A1, A2, eul[0],eul[1],eul[2]] # X, Y, Z, Rz, Ry, Rz
+    Pos = pose_add_RPY(CurrentPos, Vec) # X, Y, Z, Rz, Ry, Rz
+    MoveRPY(Pos)
+    #movel(Vec,mod=DR_MV_MOD_REL,ref=u_tc, radius=0)
+
+    CurrentPos = get_actual_tcp_pose_RPY()
+
+    O0 = floor(CurrentPos[0] * 1000)
+    O1 = floor(CurrentPos[1] * 1000)
+    O2 = floor(CurrentPos[2] * 1000)
+    O3 = floor(CurrentPos[3] * 1000) # Rx
+    O4 = floor(CurrentPos[4] * 1000) # Ry
+    O5 = floor(CurrentPos[5] * 1000) # Rz
+    # Conversion
+    nResSum = O0 + O1 + O2 + O3 + O4 + O5
+    nResSum = nResSum + nOprtID + nReqID + nResRslt
+
+    res = client_socket_write(Camera, "CRBT,".encode())
+    res = client_socket_write(Camera, str(nOprtID).encode())
+    res = client_socket_write(Camera, ",".encode())
+    res = client_socket_write(Camera, str(nReqID).encode())
+    res = client_socket_write(Camera, ",".encode())
+    res = client_socket_write(Camera, str(nResRslt).encode())
+    res = client_socket_write(Camera, ",".encode())
+    res = client_socket_write(Camera, str(O0).encode())
+    res = client_socket_write(Camera, ",".encode())
+    res = client_socket_write(Camera, str(O1).encode())
+    res = client_socket_write(Camera, ",".encode())
+    res = client_socket_write(Camera, str(O2).encode())
+    res = client_socket_write(Camera, ",".encode())
+    res = client_socket_write(Camera, str(O3).encode())
+    res = client_socket_write(Camera, ",".encode())
+    res = client_socket_write(Camera, str(O4).encode())
+    res = client_socket_write(Camera, ",".encode())
+    res = client_socket_write(Camera, str(O5).encode())
+    res = client_socket_write(Camera, ",".encode())
+    res = client_socket_write(Camera, str(nResSum).encode())
+    res = client_socket_write(Camera, "\r\n".encode())
+
+    return nResRslt
+
+# Move relatively (joint)
+def ProcMoveJRel(nOprtID, nReqID, Sum, P0, P1, P2, P3, P4, P5):
+    global Camera
+    # Result
+    nParamSum = nOprtID + nReqID + P0 + P1 + P2 + P3 + P4 + P5
+    nResRslt = 0
+    if Sum != nParamSum:
+        nResRslt = 1
+        return nResRslt
+    # Process
+    CurrentPos = get_current_posj()
+    A0 = P0 / 1000.0
+    A1 = P1 / 1000.0
+    A2 = P2 / 1000.0
+    A3 = P3 / 1000.0
+    A4 = P4 / 1000.0
+    A5 = P5 / 1000.0
+    Pos = [A0 + CurrentPos[0], A1 + CurrentPos[1], A2 + CurrentPos[2], A3 + CurrentPos[3], A4 + CurrentPos[4], A5 + CurrentPos[5]]
+    MoveJ_(Pos)
+
+    CurrentPos = get_current_posj()
+    O0 = floor(CurrentPos[0] * 1000.0 + 0.5)
+    O1 = floor(CurrentPos[1] * 1000.0 + 0.5)
+    O2 = floor(CurrentPos[2] * 1000.0 + 0.5)
+    O3 = floor(CurrentPos[3] * 1000.0 + 0.5)
+    O4 = floor(CurrentPos[4] * 1000.0 + 0.5)
+    O5 = floor(CurrentPos[5] * 1000.0 + 0.5)
+    # Conversion
+    nResSum = O0 + O1 + O2 + O3 + O4 + O5
+    nResSum = nResSum + nOprtID + nReqID + nResRslt
+
+    res = client_socket_write(Camera, "CRBT,".encode())
+    res = client_socket_write(Camera, str(nOprtID).encode())
+    res = client_socket_write(Camera, ",".encode())
+    res = client_socket_write(Camera, str(nReqID).encode())
+    res = client_socket_write(Camera, ",".encode())
+    res = client_socket_write(Camera, str(nResRslt).encode())
+    res = client_socket_write(Camera, ",".encode())
+    res = client_socket_write(Camera, str(O0).encode())
+    res = client_socket_write(Camera, ",".encode())
+    res = client_socket_write(Camera, str(O1).encode())
+    res = client_socket_write(Camera, ",".encode())
+    res = client_socket_write(Camera, str(O2).encode())
+    res = client_socket_write(Camera, ",".encode())
+    res = client_socket_write(Camera, str(O3).encode())
+    res = client_socket_write(Camera, ",".encode())
+    res = client_socket_write(Camera, str(O4).encode())
+    res = client_socket_write(Camera, ",".encode())
+    res = client_socket_write(Camera, str(O5).encode())
+    res = client_socket_write(Camera, ",".encode())
+    res = client_socket_write(Camera, str(nResSum).encode())
+    res = client_socket_write(Camera, "\r\n".encode())
+
+    return nResRslt
+
+
+# Move absolutely (joint)
+def ProcMoveJAbs(nOprtID, nReqID, Sum, P0, P1, P2, P3, P4, P5):
+    global Camera
+    # Result
+    nParamSum = nOprtID + nReqID + P0 + P1 + P2 + P3 + P4 + P5
+    nResRslt = 0
+    if Sum != nParamSum:
+        nResRslt = 1
+        return nResRslt
+    # Process
+    A0 = P0 / 1000.0
+    A1 = P1 / 1000.0
+    A2 = P2 / 1000.0
+    A3 = P3 / 1000.0
+    A4 = P4 / 1000.0
+    A5 = P5 / 1000.0
+    Pos = [A0, A1, A2, A3, A4, A5]
+    MoveJ_(Pos)
+
+    CurrentPos = get_current_posj()
+    O0 = floor(CurrentPos[0] * 1000.0 + 0.5)
+    O1 = floor(CurrentPos[1] * 1000.0 + 0.5)
+    O2 = floor(CurrentPos[2] * 1000.0 + 0.5)
+    O3 = floor(CurrentPos[3] * 1000.0 + 0.5)
+    O4 = floor(CurrentPos[4] * 1000.0 + 0.5)
+    O5 = floor(CurrentPos[5] * 1000.0 + 0.5)
+    # Conversion
+    nResSum = O0 + O1 + O2 + O3 + O4 + O5
+    nResSum = nResSum + nOprtID + nReqID + nResRslt
+
+    res = client_socket_write(Camera, "CRBT,".encode())
+    res = client_socket_write(Camera, str(nOprtID).encode())
+    res = client_socket_write(Camera, ",".encode())
+    res = client_socket_write(Camera, str(nReqID).encode())
+    res = client_socket_write(Camera, ",".encode())
+    res = client_socket_write(Camera, str(nResRslt).encode())
+    res = client_socket_write(Camera, ",".encode())
+    res = client_socket_write(Camera, str(O0).encode())
+    res = client_socket_write(Camera, ",".encode())
+    res = client_socket_write(Camera, str(O1).encode())
+    res = client_socket_write(Camera, ",".encode())
+    res = client_socket_write(Camera, str(O2).encode())
+    res = client_socket_write(Camera, ",".encode())
+    res = client_socket_write(Camera, str(O3).encode())
+    res = client_socket_write(Camera, ",".encode())
+    res = client_socket_write(Camera, str(O4).encode())
+    res = client_socket_write(Camera, ",".encode())
+    res = client_socket_write(Camera, str(O5).encode())
+    res = client_socket_write(Camera, ",".encode())
+    res = client_socket_write(Camera, str(nResSum).encode())
+    res = client_socket_write(Camera, "\r\n".encode())
+
+    return nResRslt
+
+
+# Move absolutely (high-precision)
+def ProcMoveAbsHp(nOprtID, nReqID, Sum, P0, P1, P2, P3, P4, P5):
+    global Camera
+    # Result
+    nParamSum = nOprtID + nReqID + P0 + P1 + P2 + P3 + P4 + P5
+    nResRslt = 0
+    if Sum != nParamSum:
+        nResRslt = 1
+        return nResRslt
+    # Process
+    A0 = P0 / 1000
+    A1 = P1 / 1000
+    A2 = P2 / 1000
+    rpy = [P5/1000, P4/1000, P3/1000] #rpy = [Rx, Ry, Rz]
+    eul = rpy2eul(rpy) # 리턴 CBA -> 적용 ABC
+    A3 = eul[0] # Rz
+    A4 = eul[1] # Ry
+    A5 = eul[2] # Rz
+    Pos = [A0, A1, A2, A3, A4, A5]
+    MoveRPY(Pos)
+
+    CurrentPos = get_actual_tcp_pose_RPY()
+    O0 = floor(CurrentPos[0] * 1000)
+    O1 = floor(CurrentPos[1] * 1000)
+    O2 = floor(CurrentPos[2] * 1000)
+    O3 = floor(CurrentPos[3] * 1000)
+    O4 = floor(CurrentPos[4] * 1000)
+    O5 = floor(CurrentPos[5] * 1000)
+    # Conversion
+    nResSum = O0 + O1 + O2 + O3 + O4 + O5
+    nResSum = nResSum + nOprtID + nReqID + nResRslt
+
+    res = client_socket_write(Camera, "CRBT,".encode())
+    res = client_socket_write(Camera, str(nOprtID).encode())
+    res = client_socket_write(Camera, ",".encode())
+    res = client_socket_write(Camera, str(nReqID).encode())
+    res = client_socket_write(Camera, ",".encode())
+    res = client_socket_write(Camera, str(nResRslt).encode())
+    res = client_socket_write(Camera, ",".encode())
+    res = client_socket_write(Camera, str(O0).encode())
+    res = client_socket_write(Camera, ",".encode())
+    res = client_socket_write(Camera, str(O1).encode())
+    res = client_socket_write(Camera, ",".encode())
+    res = client_socket_write(Camera, str(O2).encode())
+    res = client_socket_write(Camera, ",".encode())
+    res = client_socket_write(Camera, str(O3).encode())
+    res = client_socket_write(Camera, ",".encode())
+    res = client_socket_write(Camera, str(O4).encode())
+    res = client_socket_write(Camera, ",".encode())
+    res = client_socket_write(Camera, str(O5).encode())
+    res = client_socket_write(Camera, ",".encode())
+    res = client_socket_write(Camera, str(nResSum).encode())
+    res = client_socket_write(Camera, "\r\n".encode())
+
+    return nResRslt
+
+
+# Output an error message
+def OutputError(nOprtID, nReqID, nResRslt):
+    global Camera
+    # Conversion
+    nResSum = nOprtID + nReqID + nResRslt
+
+    res = client_socket_write(Camera, "CRBT,".encode())
+    res = client_socket_write(Camera, str(nOprtID).encode())
+    res = client_socket_write(Camera, ",".encode())
+    res = client_socket_write(Camera, str(nReqID).encode())
+    res = client_socket_write(Camera, ",".encode())
+    res = client_socket_write(Camera, str(nResRslt).encode())
+    res = client_socket_write(Camera, ",".encode())
+    res = client_socket_write(Camera, str(nResSum).encode())
+    res = client_socket_write(Camera, "\r\n".encode())
+
+    return nResRslt
+
+# Send CRLF
+def socket_send_crlf(CAM):
+    global Camera
+    Camera = CAM
+
+    res = client_socket_write(Camera, "\r\n".encode())
+
+
+# Move
+def MoveRPY(Pos):
+    global AccelRPY
+    global SpeedRPY
+    global MaxRealAccel
+    global MaxRealSpeed
+    global Speed
+    global Accel
+    global u_tc
+    RealAccel = AccelRPY # * (Accel/100)
+    RealSpeed = SpeedRPY # * (Speed/100)
+
+    movel(Pos, vel=RealSpeed, acc=RealAccel, ref=u_tc) # movel(posx, velx, accx) velx=mm/s, accx=mm/s^2
+
+
+# MoveJ
+def MoveJ_(Pos):
+    global AccelJoint
+    global SpeedJoint
+    global MaxRealAccel
+    global MaxRealSpeed
+    global Speed
+    global Accel
+    RealAccel = AccelJoint # * (Accel/100)
+    RealSpeed = SpeedJoint # * (Speed/100)
+
+    movej(Pos, vel=RealSpeed, acc=RealAccel) # movej(posj, velj, accj) velj=degree/s, accj=degree/s^2
+
+
+# Get position in RPY coordinate
+def get_actual_tcp_pose_RPY():
+    global u_tc
+    R, sol = get_current_posx(ref=u_tc) # [X, Y, Z, Rz, Ry, Rz]
+    eul = [R[3], R[4], R[5]] # gamma, beta, alpha
+    rpy = eul2rpy(eul) # Rx, Ry, Rz
+    R[3] = rpy[2] # Rx
+    R[4] = rpy[1] # Ry
+    R[5] = rpy[0] # Rz
+
+    return R
+
+
+def get_tcp_offset_RPY():
+    R = get_current_tool_flange_posx(ref=DR_BASE) # [X, Y, Z, Rz, Ry, RZ]
+    eul = [R[3], R[4], R[5]] # gamma, beta, alpha
+    rpy = eul2rpy(eul) # Rx, Ry, Rz
+    R[3] = rpy[2] # Rx
+    R[4] = rpy[1] # Ry
+    R[5] = rpy[0] # Rz
+
+    return R
+
+
+# Add position
+def pose_add_RPY(V1, V2):
+    global u_tc
+    """
+    A0 = V1[0] + V2[0]
+    A1 = V1[1] + V2[1]
+    A2 = V1[2] + V2[2]
+    A3 = V1[3] + V2[3]
+    A4 = V1[4] + V2[4]
+    A5 = V1[5] + V2[5]
+    A = posx(A0, A1, A2, A3, A4, A5)
+    """
+    A = posx(trans(V1,V2),u_tc, u_tc)
+
+    return A
+
+# Entry points used by the Keyence NGC user commands.
+# Camera, VisionOk, and VisionPos are shared by Connect, Trigger, Move, and Close.
+
+Camera = 0
+VisionOk = 0
+VisionPos = None
+
+def keyence_connect(ip, port):
+    global Camera
+    global IP
+    global TelPort
+    IP = ip
+    TelPort = port
+    Camera = client_socket_open(IP, TelPort)
+    tp_log("Camera = {0}\nIP = {1}\nTelPort = {2}".format(Camera, IP, TelPort))
+    if not Camera:
+        tp_log("Keyence connect failed")
+        return 0
+    return Camera
+
+def keyence_trigger(trigger_cmd):
+    global Camera
+    global React
+    global PositionFromCamera
+    global VisionPos
+    global VisionOk
+    VisionOk = 0
+    send_data = str(trigger_cmd) + "\r\n"
+    client_socket_write(Camera, send_data.encode())
+    res, React = client_socket_read(Camera)
+    tp_log("React = {}".format(React))
+    wait(1)
+    res, PositionFromCamera = client_socket_read(Camera)
+    tp_log("PositionFromCamera = {}".format(PositionFromCamera))
+    wait(1)
+    PositionFromCamera = PositionFromCamera.decode()
+    PositionFromCamera = PositionFromCamera.replace("\r", "")
+    PositionFromCamera = PositionFromCamera.replace("\n", "")
+    PositionFromCamera = PositionFromCamera.split(",")
+    if len(PositionFromCamera) < 7:
+        tp_log("Keyence response is incomplete")
+        return 1
+    status = int(float(PositionFromCamera[0]))
+    if status == 1:
+        return 1
+    posX = float(PositionFromCamera[1])
+    posY = float(PositionFromCamera[2])
+    posZ = float(PositionFromCamera[3])
+    rpy = [float(PositionFromCamera[6]), float(PositionFromCamera[5]), float(PositionFromCamera[4])]
+    ang = rpy2eul(rpy)
+    VisionPos = posx(posX, posY, posZ, ang[0], ang[1], ang[2])
+    VisionOk = 1
+    return 0
+
+def keyence_move(speed, accel):
+    global VisionOk
+    global VisionPos
+    if VisionOk != 1:
+        tp_log("Keyence move skipped: vision result is NG")
+        return 1
+    tp_log("VisionPos = {}".format(VisionPos))
+    movel(VisionPos, vel=speed, acc=accel, ref=DR_BASE)
+    return 0
+
+def keyence_close():
+    global Camera
+    tp_log("Camera = {}".format(Camera))
+    if Camera:
+        client_socket_close(Camera)
+    Camera = 0
+    return 0
+
+def keyence_pick(ip, port, trigger_cmd, speed, accel, retries):
+    set_singular_handling(DR_AVOID)
+    set_velj(60.0)
+    set_accj(100.0)
+    set_velx(250.0, 80.625)
+    set_accx(1000.0, 322.5)
+    sock = keyence_connect(ip, port)
+    if not sock:
+        return 1
+    res = 1
+    attempt = 0
+    while res == 1:
+        res = keyence_trigger(trigger_cmd)
+        attempt = attempt + 1
+        if retries > 0 and attempt >= retries and res == 1:
+            tp_log("Keyence trigger NG after {0} attempts".format(attempt))
+            keyence_close()
+            return 1
+    keyence_move(speed, accel)
+    keyence_close()
+    return 0
+
+def keyence_calibration(ip, port):
+    set_singular_handling(DR_AVOID)
+    set_velj(60.0)
+    set_accj(60.0)
+    set_velx(250.0, 80.625)
+    set_accx(1000.0, 322.5)
+    CUR_SetUpCamera(ip, port)
+    CAM = CUR_InitComm()
+    while True:
+        CUR_ProcCommand(CAM)
+        wait(0.01)

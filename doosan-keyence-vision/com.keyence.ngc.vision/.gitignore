@@ -1,0 +1,11 @@
+# dependencies
+/node_modules
+
+/package-lock.json
+
+/build
+/output
+
+/test-coverage
+
+.scannerwork

@@ -1,0 +1,20 @@
+{
+    "key": "keyence-ngc-vision_1.0.0",
+    "projectType": "Blank",
+    "projectGroup": null,
+    "templateInfo": {
+        "type": "Blank",
+        "title": "Blank",
+        "category": null,
+        "group": null,
+        "dartPackageInfo": {
+            "title": "",
+            "group": "",
+            "type": "",
+            "category": ""
+        }
+    },
+    "packageName": "com.keyence.ngc.vision",
+    "ideMode": "basic",
+    "UserComponents": []
+}

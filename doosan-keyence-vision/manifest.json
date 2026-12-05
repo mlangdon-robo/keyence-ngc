@@ -1,0 +1,9 @@
+{
+    "name": "keyence-ngc-vision",
+    "packageName": "com.keyence.ngc.vision",
+    "version": "1.0.0",
+    "sdkVersion": "4",
+    "icon": "assets/images/icon.png",
+    "drscModulePackageFile": "drsc_com.keyence.ngc.vision.dm",
+    "drcfModulePackageFile": ""
+}

@@ -1,0 +1,141 @@
+{
+  "main": "index.bundle.js",
+  "usesPermissions": [],
+  "supportedLanguages": [],
+  "requiredPackageNames": [],
+  "type": "USER_COMMAND",
+  "screens": [
+    {
+      "name": "Keyence NGC Vision",
+      "id": "MainScreen",
+      "messageFilters": [
+        {
+          "action": "dart.message.action.MAIN",
+          "category": "dart.message.category.SCREEN"
+        }
+      ]
+    },
+    {
+      "name": "Connect Camera",
+      "id": "keyence_connect",
+      "messageFilters": [
+        {
+          "action": "com.dart.module.taskeditor.action.USER_COMMAND_V2",
+          "category": "dart.message.category.PIP_SCREEN"
+        }
+      ]
+    },
+    {
+      "name": "Trigger Image",
+      "id": "keyence_trigger",
+      "messageFilters": [
+        {
+          "action": "com.dart.module.taskeditor.action.USER_COMMAND_V2",
+          "category": "dart.message.category.PIP_SCREEN"
+        }
+      ]
+    },
+    {
+      "name": "Move to Vision Pose",
+      "id": "keyence_move",
+      "messageFilters": [
+        {
+          "action": "com.dart.module.taskeditor.action.USER_COMMAND_V2",
+          "category": "dart.message.category.PIP_SCREEN"
+        }
+      ]
+    },
+    {
+      "name": "Close Camera",
+      "id": "keyence_close",
+      "messageFilters": [
+        {
+          "action": "com.dart.module.taskeditor.action.USER_COMMAND_V2",
+          "category": "dart.message.category.PIP_SCREEN"
+        }
+      ]
+    },
+    {
+      "name": "2D Vision Pick",
+      "id": "keyence_pick",
+      "messageFilters": [
+        {
+          "action": "com.dart.module.taskeditor.action.USER_COMMAND_V2",
+          "category": "dart.message.category.PIP_SCREEN"
+        }
+      ]
+    },
+    {
+      "name": "Vision Calibration",
+      "id": "keyence_calibration",
+      "messageFilters": [
+        {
+          "action": "com.dart.module.taskeditor.action.USER_COMMAND_V2",
+          "category": "dart.message.category.PIP_SCREEN"
+        }
+      ]
+    }
+  ],
+  "services": [
+    {
+      "name": "keyence_connect service",
+      "id": "keyence_connect",
+      "messageFilters": [
+        {
+          "action": "com.dart.module.taskeditor.action.USER_COMMAND_V2",
+          "category": "dart.message.category.SERVICE"
+        }
+      ]
+    },
+    {
+      "name": "keyence_trigger service",
+      "id": "keyence_trigger",
+      "messageFilters": [
+        {
+          "action": "com.dart.module.taskeditor.action.USER_COMMAND_V2",
+          "category": "dart.message.category.SERVICE"
+        }
+      ]
+    },
+    {
+      "name": "keyence_move service",
+      "id": "keyence_move",
+      "messageFilters": [
+        {
+          "action": "com.dart.module.taskeditor.action.USER_COMMAND_V2",
+          "category": "dart.message.category.SERVICE"
+        }
+      ]
+    },
+    {
+      "name": "keyence_close service",
+      "id": "keyence_close",
+      "messageFilters": [
+        {
+          "action": "com.dart.module.taskeditor.action.USER_COMMAND_V2",
+          "category": "dart.message.category.SERVICE"
+        }
+      ]
+    },
+    {
+      "name": "keyence_pick service",
+      "id": "keyence_pick",
+      "messageFilters": [
+        {
+          "action": "com.dart.module.taskeditor.action.USER_COMMAND_V2",
+          "category": "dart.message.category.SERVICE"
+        }
+      ]
+    },
+    {
+      "name": "keyence_calibration service",
+      "id": "keyence_calibration",
+      "messageFilters": [
+        {
+          "action": "com.dart.module.taskeditor.action.USER_COMMAND_V2",
+          "category": "dart.message.category.SERVICE"
+        }
+      ]
+    }
+  ]
+}

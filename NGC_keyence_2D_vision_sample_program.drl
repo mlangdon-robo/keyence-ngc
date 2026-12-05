@@ -1,0 +1,90 @@
+## Title : keyence_2D_vision_sample_program
+## Date : 2023.02.09
+## Author : DRA
+## Time : 2023-02-09 18:20:25
+
+# 2D vision
+
+def CUR_SetUpCamera(Port, IP_Address):
+    # Pass parameters to global variables.
+    global Camera
+
+    global IP
+    IP = IP_Address
+
+    global TelPort
+    TelPort = Port
+
+    Camera = client_socket_open(IP, TelPort)
+    tp_log("Camera = {0}\nIP = {1}\nTelPort = {2}".format(Camera,IP,TelPort))
+
+def CUR_TriggImage():
+    # Send a trigger command.
+    global Camera
+    tp_log("Camera = {}".format(Camera))
+    send_data = "T1\r\n"
+    res = client_socket_write(Camera, send_data.encode()) # Date Send
+    global React
+    res, React = client_socket_read(Camera)
+    tp_log("React = {}".format(React)) # T1
+    wait(1)
+    global PositionFromCamera
+    res, PositionFromCamera = client_socket_read(Camera) # T1
+    tp_log("PositionFromCamera = {}".format(PositionFromCamera))
+    wait(1)
+    PositionFromCamera = PositionFromCamera.decode()
+    PositionFromCamera=PositionFromCamera.replace("\r","")
+    PositionFromCamera=PositionFromCamera.split(",")
+    PositionFromCamera[0] = int(PositionFromCamera[0])
+    if PositionFromCamera[0] == 1:
+        return 1 # Vision NG
+    posX = float(PositionFromCamera[1])
+    posY = float(PositionFromCamera[2])
+    posZ = float(PositionFromCamera[3])
+    rpy = [float(PositionFromCamera[6]),float(PositionFromCamera[5]),float(PositionFromCamera[4])]
+    ang = rpy2eul(rpy) #
+    angA = ang[0] #
+    angB = ang[1] #
+    angC = ang[2] #
+    global VisionPos
+    VisionPos = posx(posX, posY, posZ, angA, angB, angC)
+    return 0
+
+
+
+def CUR_Move():
+    global VisionPos
+    # Move to the specified position.
+    tp_log("VisionPos = {}".format(VisionPos))
+    RealAccel = 1000
+    RealSpeed = 250
+
+    movel(VisionPos, vel=RealSpeed, acc=RealAccel, ref=DR_BASE)
+
+
+def CUR_CloseComm():
+    # Close the connection.
+    global Camera
+    tp_log("Camera = {}".format(Camera))
+    client_socket_close(Camera)
+
+set_singular_handling(DR_AVOID)
+set_velj(60.0)
+set_accj(100.0)
+set_velx(250.0, 80.625)
+set_accx(1000.0, 322.5)
+gLoopCountRev = 0
+while gLoopCountRev < 1:
+    # CustomCodeNode
+    CUR_SetUpCamera(8500, "192.168.137.10")
+    res = 1
+    while res == 1:
+        res = CUR_TriggImage()
+    CUR_Move()
+    CUR_CloseComm()
+    gLoopCountRev = gLoopCountRev + 1
+    tp_progress_ex(gLoopCountRev, 1)
+
+
+
+from DRCF import *
