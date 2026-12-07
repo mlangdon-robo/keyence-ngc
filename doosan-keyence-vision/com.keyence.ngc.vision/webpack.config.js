@@ -1,6 +1,7 @@
 /* eslint-disable no-undef */
 /* eslint-disable @typescript-eslint/no-var-requires */
 const path = require('path');
+const https = require('https');
 const fs = require('fs-extra');
 const AdmZip = require('adm-zip');
 const { EsbuildPlugin } = require('esbuild-loader');
@@ -65,6 +66,60 @@ function remove(fileName, fromDir) {
   }
 }
 
+// The pendant rejects a module that has no .certificate ("Forgery has been
+// detected"). DART IDE obtains that file from Doosan's module signing service.
+const SIGN_DM_URL = new URL('https://store-encrypted-server.drdart.io/api/v1/sercurity/sign-dm-file');
+
+function signModulePackage(dmPath) {
+  const boundary = `----dartmodule${Date.now()}`;
+  const filename = path.basename(dmPath);
+  const file = fs.readFileSync(dmPath);
+  const body = Buffer.concat([
+    Buffer.from(
+      `--${boundary}\r\nContent-Disposition: form-data; name="packageName"\r\n\r\n${packageName}\r\n` +
+      `--${boundary}\r\nContent-Disposition: form-data; name="eventName"\r\n\r\nDART_PLATFORM_REQUEST_SIGN_FILE\r\n` +
+      `--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="${filename}"\r\nContent-Type: application/octet-stream\r\n\r\n`,
+    ),
+    file,
+    Buffer.from(`\r\n--${boundary}--\r\n`),
+  ]);
+
+  return new Promise((resolve, reject) => {
+    const req = https.request(
+      {
+        hostname: SIGN_DM_URL.hostname,
+        path: SIGN_DM_URL.pathname,
+        method: 'POST',
+        headers: {
+          'Content-Type': `multipart/form-data; boundary=${boundary}`,
+          'Content-Length': body.length,
+        },
+      },
+      (res) => {
+        const chunks = [];
+        res.on('data', (chunk) => chunks.push(chunk));
+        res.on('end', () => {
+          const signed = Buffer.concat(chunks);
+          if (res.statusCode !== 200 && res.statusCode !== 201) {
+            reject(new Error(`Module signing failed (${res.statusCode}): ${signed.slice(0, 300).toString()}`));
+            return;
+          }
+          if (signed.length < 4 || signed[0] !== 0x50 || signed[1] !== 0x4b) {
+            reject(new Error('Module signing did not return a package'));
+            return;
+          }
+          fs.writeFileSync(dmPath, signed);
+          console.log(`Signed ${dmPath} (${signed.length} bytes).`);
+          resolve();
+        });
+      },
+    );
+    req.on('error', reject);
+    req.write(body);
+    req.end();
+  });
+}
+
 class PackagingModulePackage {
   async packDrscModulePackage() {
     // Add udrf to module - Start
@@ -110,13 +165,15 @@ class PackagingModulePackage {
     );
     await zip
       .writeZipPromise(dstName, null)
-      .then(() => {
+      .then(async () => {
         remove(packageName, outputDir);
         move(`${packageName}.dm`, outputDir, outputPkgDir);
         console.log(`Successfully compress ${outputPkgDir} to ${dstName}.`);
+        await signModulePackage(dstName);
       })
       .catch((e) => {
         console.error(e);
+        throw e;
       });
   }
 
@@ -126,10 +183,9 @@ class PackagingModulePackage {
       remove(packageName, outputDir);
       remove(`${packageName}.dm`, outputDir);
     });
-    compiler.hooks.done.tap('PackagingModulePackage', async (_) => {
-      await this.packDrscModulePackage()
-        .then(async () => await this.packTotalModulePackage())
-        .catch((e) => console.error(e));
+    compiler.hooks.done.tapPromise('PackagingModulePackage', async () => {
+      await this.packDrscModulePackage();
+      await this.packTotalModulePackage();
     });
   }
 }
